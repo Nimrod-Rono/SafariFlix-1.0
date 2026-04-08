@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SafariFlix - Search Results</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Search page specific styles */
+        .search-header {
+            background: linear-gradient(135deg, rgba(0,0,0,0.8), rgba(0,0,0,0.6));
+            padding: 3rem 2rem;
+            text-align: center;
+        }
+
+        .search-header h1 {
+            font-size: 2rem;
+            margin-bottom: 1rem;
+        }
+
+        .search-info {
+            color: #888;
+            margin-bottom: 1rem;
+        }
+
+        .search-query {
+            color: #FF0000;
+            font-weight: bold;
+        }
+
+        .filter-sidebar {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 1.5rem;
+            border-radius: 10px;
+            position: sticky;
+            top: 80px;
+        }
+
+        .filter-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .filter-group h3 {
+            margin-bottom: 0.75rem;
+            font-size: 1.1rem;
+        }
+
+        .filter-option {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+            cursor: pointer;
+        }
+
+        .filter-option input {
+            cursor: pointer;
+        }
+
+        .filter-option label {
+            cursor: pointer;
+            flex: 1;
+        }
+
+        .sort-select {
+            width: 100%;
+            padding: 0.5rem;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #fff;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .sort-select option {
+            background: #000;
+        }
+
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .results-count {
+            color: #888;
+        }
+
+        .view-toggle {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .view-btn {
+            padding: 0.5rem;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #fff;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+
+        .view-btn.active {
+            background: #FF0000;
+            border-color: #FF0000;
+        }
+
+        .view-btn:hover {
+            background: rgba(255,0,0,0.5);
+        }
+
+        .movies-grid.list-view {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .movies-grid.list-view .movie-card {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .movies-grid.list-view .movie-poster {
+            width: 120px;
+            aspect-ratio: 2/3;
+        }
+
+        .movies-grid.list-view .movie-info {
+            flex: 1;
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 4rem 2rem;
+        }
+
+        .no-results i {
+            font-size: 4rem;
+            color: #888;
+            margin-bottom: 1rem;
+        }
+
+        .no-results h3 {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .no-results p {
+            color: #888;
+            margin-bottom: 1.5rem;
+        }
+
+        .suggestions {
+            margin-top: 1rem;
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .suggestion-tag {
+            padding: 0.5rem 1rem;
+            background: rgba(255,255,255,0.1);
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .suggestion-tag:hover {
+            background: #FF0000;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            margin-top: 2rem;
+        }
+
+        .page-btn {
+            padding: 0.5rem 1rem;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #fff;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+
+        .page-btn:hover,
+        .page-btn.active {
+            background: #FF0000;
+            border-color: #FF0000;
+        }
+
+        .page-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .search-loader {
+            text-align: center;
+            padding: 4rem;
+        }
+
+        @media (max-width: 768px) {
+            .row {
+                grid-template-columns: 1fr !important;
+            }
+            
+            .filter-sidebar {
+                position: static;
+                margin-bottom: 1.5rem;
+            }
+            
+            .movies-grid.list-view .movie-card {
+                flex-direction: column;
+            }
+            
+            .movies-grid.list-view .movie-poster {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="logo">
+                <i class="fas fa-film"></i>
+                <span>SafariFlix</span>
+            </div>
+            <div class="nav-links">
+                <a href="/"><i class="fas fa-home"></i> Home</a>
+                <a href="/search" class="active"><i class="fas fa-search"></i> Browse</a>
+                <a href="#" id="uploadLink"><i class="fas fa-upload"></i> Upload</a>
+                <a href="#" id="profileLink"><i class="fas fa-user"></i> Profile</a>
+            </div>
+            <div class="auth-buttons" id="authButtons">
+                <a href="/login" class="btn-login">Login</a>
+                <a href="/register" class="btn-register">Register</a>
+            </div>
+            <div class="user-menu" id="userMenu" style="display: none;">
+                <div class="user-avatar" id="userAvatar"></div>
+                <div class="user-dropdown">
+                    <a href="#" id="dropdownProfile"><i class="fas fa-user"></i> My Profile</a>
+                    <a href="#" id="dropdownUpload"><i class="fas fa-upload"></i> Upload Movie</a>
+                    <a href="#" id="dropdownSettings"><i class="fas fa-cog"></i> Settings</a>
+                    <hr style="margin: 0.5rem 0; border-color: rgba(255,255,255,0.1);">
+                    <a href="#" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Search Header -->
+    <div class="search-header">
+        <div class="container">
+            <h1><i class="fas fa-search"></i> Search Results</h1>
+            <div class="search-info">
+                Showing results for: <span class="search-query" id="searchQuery"></span>
+            </div>
+            <div class="search-bar">
+                <input type="text" id="searchInput" placeholder="Search for movies by title, category, or uploader...">
+                <button id="searchBtn"><i class="fas fa-search"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search Results Section -->
+    <div class="movies-section">
+        <div class="container">
+            <div class="row" style="display: grid; grid-template-columns: 280px 1fr; gap: 2rem;">
+                <!-- Filters Sidebar -->
+                <aside class="filter-sidebar">
+                    <h3><i class="fas fa-filter"></i> Filters</h3>
+                    
+                    <div class="filter-group">
+                        <h3>Categories</h3>
+                        <div class="filter-option">
+                            <input type="checkbox" id="catAll" value="All Movies" checked>
+                            <label for="catAll">All Movies</label>
+                        </div>
+                        <div class="filter-option">
+                            <input type="checkbox" id="catLocal" value="Local Movies">
+                            <label for="catLocal">Local Movies</label>
+                        </div>
+                        <div class="filter-option">
+                            <input type="checkbox" id="catSwahili" value="Swahili Movies">
+                            <label for="catSwahili">Swahili Movies</label>
+                        </div>
+                        <div class="filter-option">
+                            <input type="checkbox" id="catKikuyu" value="Kikuyu Movies">
+                            <label for="catKikuyu">Kikuyu Movies</label>
+                        </div>
+                        <div class="filter-option">
+                            <input type="checkbox" id="catLuo" value="Luo Movies">
+                            <label for="catLuo">Luo Movies</label>
+                        </div>
+                    </div>
+
+                    <div class="filter-group">
+                        <h3>Rating</h3>
+                        <div class="filter-option">
+                            <input type="checkbox" id="rating4" value="4">
+                            <label for="rating4">4★ & above</label>
+                        </div>
+                        <div class="filter-option">
+                            <input type="checkbox" id="rating3" value="3">
+                            <label for="rating3">3★ & above</label>
+                        </div>
+                        <div class="filter-option">
+                            <input type="checkbox" id="rating2" value="2">
+                            <label for="rating2">2★ & above</label>
+                        </div>
+                    </div>
+
+                    <div class="filter-group">
+                        <h3>Sort By</h3>
+                        <select id="sortBy" class="sort-select">
+                            <option value="newest">Newest First</option>
+                            <option value="oldest">Oldest First</option>
+                            <option value="rating">Highest Rated</option>
+                            <option value="popular">Most Viewed</option>
+                        </select>
+                    </div>
+
+                    <button id="applyFiltersBtn" class="btn-submit" style="margin-top: 1rem;">
+                        <i class="fas fa-check"></i> Apply Filters
+                    </button>
+                    <button id="clearFiltersBtn" class="btn-submit" style="margin-top: 0.5rem; background: #444;">
+                        <i class="fas fa-times"></i> Clear Filters
+                    </button>
+                </aside>
+
+                <!-- Results Main Content -->
+                <main>
+                    <div class="results-header">
+                        <div class="results-count" id="resultsCount">
+                            Loading...
+                        </div>
+                        <div class="view-toggle">
+                            <button class="view-btn active" data-view="grid" title="Grid View">
+                                <i class="fas fa-th"></i>
+                            </button>
+                            <button class="view-btn" data-view="list" title="List View">
+                                <i class="fas fa-list"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="movies-grid" id="searchResults">
+                        <div class="search-loader">
+                            <div class="loading-spinner"></div>
+                        </div>
+                    </div>
+
+                    <div class="pagination" id="pagination">
+                        <!-- Pagination will be loaded here -->
+                    </div>
+                </main>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        // Search page specific functionality
+        let currentSearchTerm = '';
+        let currentFilters = {
+            categories: ['All Movies'],
+            minRating: 0,
+            sortBy: 'newest'
+        };
+        let currentPage = 1;
+        let currentView = 'grid';
+        let allMovies = [];
+        let filteredMovies = [];
+
+        // Get URL parameters
+        function getUrlParams() {
+            const params = new URLSearchParams(window.location.search);
+            return {
+                q: params.get('q') || '',
+                category: params.get('category') || ''
+            };
+        }
+
+        // Initialize search page
+        async function initSearchPage() {
+            const params = getUrlParams();
+            currentSearchTerm = params.q;
+            
+            const searchQueryElement = document.getElementById('searchQuery');
+            if (searchQueryElement) {
+                searchQueryElement.textContent = currentSearchTerm || 'All Movies';
+            }
+            
+            const searchInput = document.getElementById('searchInput');
+            if (searchInput) {
+                searchInput.value = currentSearchTerm;
+            }
+            
+            // Set initial category filter if provided
+            if (params.category && params.category !== 'All Movies') {
+                currentFilters.categories = [params.category];
+                updateCategoryCheckboxes();
+            }
+            
+            await loadSearchResults();
+            setupEventListeners();
+        }
+
+        // Load search results
+        async function loadSearchResults() {
+            try {
+                const movies = await API.getMovies('All Movies', currentSearchTerm);
+                allMovies = movies;
+                applyFiltersAndRender();
+            } catch (error) {
+                console.error('Error loading search results:', error);
+                const resultsContainer = document.getElementById('searchResults');
+                if (resultsContainer) {
+                    resultsContainer.innerHTML = `
+                        <div class="no-results">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <h3>Error Loading Results</h3>
+                            <p>There was an error loading the search results. Please try again.</p>
+                            <button onclick="location.reload()" class="btn-submit">Retry</button>
+                        </div>
+                    `;
+                }
+            }
+        }
+
+        // Apply filters and render results
+        function applyFiltersAndRender() {
+            // Filter by categories
+            let filtered = allMovies.filter(movie => {
+                if (currentFilters.categories.includes('All Movies')) {
+                    return true;
+                }
+                return currentFilters.categories.includes(movie.category);
+            });
+            
+            // Filter by rating
+            if (currentFilters.minRating > 0) {
+                filtered = filtered.filter(movie => movie.averageRating >= currentFilters.minRating);
+            }
+            
+            // Sort results
+            filtered.sort((a, b) => {
+                switch(currentFilters.sortBy) {
+                    case 'newest':
+                        return new Date(b.createdAt) - new Date(a.createdAt);
+                    case 'oldest':
+                        return new Date(a.createdAt) - new Date(b.createdAt);
+                    case 'rating':
+                        return b.averageRating - a.averageRating;
+                    case 'popular':
+                        return b.views - a.views;
+                    default:
+                        return 0;
+                }
+            });
+            
+            filteredMovies = filtered;
+            updateResultsCount();
+            renderResults();
+        }
+
+        // Update results count display
+        function updateResultsCount() {
+            const resultsCount = document.getElementById('resultsCount');
+            if (resultsCount) {
+                resultsCount.textContent = `Found ${filteredMovies.length} result${filteredMovies.length !== 1 ? 's' : ''}`;
+            }
+        }
+
+        // Render results based on current view and pagination
+        function renderResults() {
+            const resultsContainer = document.getElementById('searchResults');
+            if (!resultsContainer) return;
+            
+            const itemsPerPage = 12;
+            const startIndex = (currentPage - 1) * itemsPerPage;
+            const endIndex = startIndex + itemsPerPage;
+            const pageMovies = filteredMovies.slice(startIndex, endIndex);
+            
+            if (pageMovies.length === 0) {
+                resultsContainer.innerHTML = `
+                    <div class="no-results">
+                        <i class="fas fa-film"></i>
+                        <h3>No Movies Found</h3>
+                        <p>We couldn't find any movies matching your search criteria.</p>
+                        <div class="suggestions">
+                            <div class="suggestion-tag" onclick="searchSuggestion('action')">Action</div>
+                            <div class="suggestion-tag" onclick="searchSuggestion('comedy')">Comedy</div>
+                            <div class="suggestion-tag" onclick="searchSuggestion('drama')">Drama</div>
+                            <div class="suggestion-tag" onclick="searchSuggestion('Swahili')">Swahili</div>
+                            <div class="suggestion-tag" onclick="searchSuggestion('Kikuyu')">Kikuyu</div>
+                            <div class="suggestion-tag" onclick="searchSuggestion('Luo')">Luo</div>
+                        </div>
+                    </div>
+                `;
+                renderPagination(0);
+                return;
+            }
+            
+            // Set grid/list view class
+            resultsContainer.className = `movies-grid ${currentView === 'list' ? 'list-view' : ''}`;
+            
+            // Render movies
+            resultsContainer.innerHTML = pageMovies.map(movie => `
+                <div class="movie-card" onclick="viewMovie('${movie._id}')">
+                    <div class="movie-poster">
+                        <img src="${movie.poster}" alt="${movie.title}">
+                        <div class="movie-rating">
+                            <i class="fas fa-star"></i>
+                            <span>${movie.averageRating ? movie.averageRating.toFixed(1) : '0'}</span>
+                        </div>
+                    </div>
+                    <div class="movie-info">
+                        <h3>${escapeHtml(movie.title)}</h3>
+                        <p>${escapeHtml(movie.description.substring(0, 100))}${movie.description.length > 100 ? '...' : ''}</p>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.5rem;">
+                            <span class="movie-category">${movie.category}</span>
+                            <span style="font-size: 0.8rem; color: #888;">
+                                <i class="fas fa-eye"></i> ${movie.views}
+                            </span>
+                        </div>
+                        <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #888;">
+                            <i class="fas fa-user"></i> ${movie.uploader?.username || 'Unknown'}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            
+            renderPagination(pageMovies.length);
+        }
+
+        // Render pagination controls
+        function renderPagination(currentPageCount) {
+            const paginationContainer = document.getElementById('pagination');
+            if (!paginationContainer) return;
+            
+            const totalPages = Math.ceil(filteredMovies.length / 12);
+            
+            if (totalPages <= 1) {
+                paginationContainer.innerHTML = '';
+                return;
+            }
+            
+            let paginationHtml = `
+                <button class="page-btn" onclick="changePage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>
+                    <i class="fas fa-chevron-left"></i> Previous
+                </button>
+            `;
+            
+            // Show page numbers
+            const maxVisible = 5;
+            let startPage = Math.max(1, currentPage - Math.floor(maxVisible / 2));
+            let endPage = Math.min(totalPages, startPage + maxVisible - 1);
+            
+            if (endPage - startPage + 1 < maxVisible) {
+                startPage = Math.max(1, endPage - maxVisible + 1);
+            }
+            
+            if (startPage > 1) {
+                paginationHtml += `<button class="page-btn" onclick="changePage(1)">1</button>`;
+                if (startPage > 2) paginationHtml += `<span style="padding: 0.5rem">...</span>`;
+            }
+            
+            for (let i = startPage; i <= endPage; i++) {
+                paginationHtml += `
+                    <button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="changePage(${i})">
+                        ${i}
+                    </button>
+                `;
+            }
+            
+            if (endPage < totalPages) {
+                if (endPage < totalPages - 1) paginationHtml += `<span style="padding: 0.5rem">...</span>`;
+                paginationHtml += `<button class="page-btn" onclick="changePage(${totalPages})">${totalPages}</button>`;
+            }
+            
+            paginationHtml += `
+                <button class="page-btn" onclick="changePage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>
+                    Next <i class="fas fa-chevron-right"></i>
+                </button>
+            `;
+            
+            paginationContainer.innerHTML = paginationHtml;
+        }
+
+        // Change page
+        window.changePage = function(page) {
+            const totalPages = Math.ceil(filteredMovies.length / 12);
+            if (page < 1 || page > totalPages) return;
+            currentPage = page;
+            renderResults();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        // Update category checkboxes based on current filters
+        function updateCategoryCheckboxes() {
+            const checkboxes = ['catAll', 'catLocal', 'catSwahili', 'catKikuyu', 'catLuo'];
+            checkboxes.forEach(id => {
+                const checkbox = document.getElementById(id);
+                if (checkbox) {
+                    const value = checkbox.value;
+                    checkbox.checked = currentFilters.categories.includes(value);
+                }
+            });
+        }
+
+        // Get selected categories from checkboxes
+        function getSelectedCategories() {
+            const categories = [];
+            const checkboxes = ['catAll', 'catLocal', 'catSwahili', 'catKikuyu', 'catLuo'];
+            
+            checkboxes.forEach(id => {
+                const checkbox = document.getElementById(id);
+                if (checkbox && checkbox.checked) {
+                    categories.push(checkbox.value);
+                }
+            });
+            
+            // If no categories selected or All Movies is selected, return All Movies
+            if (categories.length === 0 || categories.includes('All Movies')) {
+                return ['All Movies'];
+            }
+            
+            return categories;
+        }
+
+        // Get selected minimum rating
+        function getSelectedRating() {
+            const ratings = ['rating4', 'rating3', 'rating2'];
+            for (const id of ratings) {
+                const checkbox = document.getElementById(id);
+                if (checkbox && checkbox.checked) {
+                    return parseInt(checkbox.value);
+                }
+            }
+            return 0;
+        }
+
+        // Apply filters
+        function applyFilters() {
+            currentFilters.categories = getSelectedCategories();
+            currentFilters.minRating = getSelectedRating();
+            currentFilters.sortBy = document.getElementById('sortBy').value;
+            currentPage = 1;
+            applyFiltersAndRender();
+        }
+
+        // Clear all filters
+        function clearFilters() {
+            // Reset category checkboxes
+            document.getElementById('catAll').checked = true;
+            document.getElementById('catLocal').checked = false;
+            document.getElementById('catSwahili').checked = false;
+            document.getElementById('catKikuyu').checked = false;
+            document.getElementById('catLuo').checked = false;
+            
+            // Reset rating checkboxes
+            document.getElementById('rating4').checked = false;
+            document.getElementById('rating3').checked = false;
+            document.getElementById('rating2').checked = false;
+            
+            // Reset sort
+            document.getElementById('sortBy').value = 'newest';
+            
+            // Reset filters
+            currentFilters = {
+                categories: ['All Movies'],
+                minRating: 0,
+                sortBy: 'newest'
+            };
+            currentPage = 1;
+            applyFiltersAndRender();
+        }
+
+        // Setup event listeners
+        function setupEventListeners() {
+            // Search button
+            const searchBtn = document.getElementById('searchBtn');
+            const searchInput = document.getElementById('searchInput');
+            
+            if (searchBtn) {
+                searchBtn.addEventListener('click', () => {
+                    const newSearchTerm = searchInput.value;
+                    if (newSearchTerm !== currentSearchTerm) {
+                        window.location.href = `/search?q=${encodeURIComponent(newSearchTerm)}`;
+                    }
+                });
+            }
+            
+            if (searchInput) {
+                searchInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        const newSearchTerm = searchInput.value;
+                        if (newSearchTerm !== currentSearchTerm) {
+                            window.location.href = `/search?q=${encodeURIComponent(newSearchTerm)}`;
+                        }
+                    }
+                });
+            }
+            
+            // Filter buttons
+            const applyBtn = document.getElementById('applyFiltersBtn');
+            if (applyBtn) {
+                applyBtn.addEventListener('click', applyFilters);
+            }
+            
+            const clearBtn = document.getElementById('clearFiltersBtn');
+            if (clearBtn) {
+                clearBtn.addEventListener('click', clearFilters);
+            }
+            
+            // View toggle
+            const viewBtns = document.querySelectorAll('.view-btn');
+            viewBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentView = btn.dataset.view;
+                    viewBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    renderResults();
+                });
+            });
+        }
+
+        // Search suggestion
+        window.searchSuggestion = function(term) {
+            window.location.href = `/search?q=${encodeURIComponent(term)}`;
+        };
+
+        // Escape HTML to prevent XSS
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Navigation helpers
+        document.addEventListener('DOMContentLoaded', () => {
+            // Check authentication and update UI
+            const token = localStorage.getItem('token');
+            const user = localStorage.getItem('user');
+            
+            if (token && user) {
+                const currentUser = JSON.parse(user);
+                const userAvatar = document.getElementById('userAvatar');
+                if (userAvatar) {
+                    userAvatar.textContent = currentUser.username.charAt(0).toUpperCase();
+                }
+                document.getElementById('authButtons').style.display = 'none';
+                document.getElementById('userMenu').style.display = 'block';
+            }
+            
+            // Setup navigation links
+            const uploadLink = document.getElementById('uploadLink');
+            if (uploadLink) {
+                uploadLink.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    if (localStorage.getItem('token')) {
+                        window.location.href = '/upload';
+                    } else {
+                        alert('Please login to upload movies');
+                        window.location.href = '/login';
+                    }
+                });
+            }
+            
+            const profileLink = document.getElementById('profileLink');
+            if (profileLink) {
+                profileLink.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    if (localStorage.getItem('token')) {
+                        const user = JSON.parse(localStorage.getItem('user'));
+                        window.location.href = `/profile/${user.id}`;
+                    } else {
+                        alert('Please login to view your profile');
+                        window.location.href = '/login';
+                    }
+                });
+            }
+            
+            const dropdownProfile = document.getElementById('dropdownProfile');
+            if (dropdownProfile) {
+                dropdownProfile.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const user = JSON.parse(localStorage.getItem('user'));
+                    window.location.href = `/profile/${user.id}`;
+                });
+            }
+            
+            const dropdownUpload = document.getElementById('dropdownUpload');
+            if (dropdownUpload) {
+                dropdownUpload.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    window.location.href = '/upload';
+                });
+            }
+            
+            const logoutBtn = document.getElementById('logoutBtn');
+            if (logoutBtn) {
+                logoutBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                    window.location.href = '/';
+                });
+            }
+            
+            // Initialize search
+            initSearchPage();
+        });
+    </script>
+</body>
+</html>

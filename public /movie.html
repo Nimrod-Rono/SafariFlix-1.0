@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SafariFlix - Movie</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="logo">
+                <i class="fas fa-film"></i>
+                <span>SafariFlix</span>
+            </div>
+            <div class="nav-links">
+                <a href="/"><i class="fas fa-home"></i> Home</a>
+                <a href="#" id="profileLink"><i class="fas fa-user"></i> Profile</a>
+            </div>
+            <div class="auth-buttons" id="authButtons">
+                <a href="/login" class="btn-login">Login</a>
+                <a href="/register" class="btn-register">Register</a>
+            </div>
+            <div class="user-menu" id="userMenu" style="display: none;">
+                <div class="user-avatar" id="userAvatar"></div>
+                <div class="user-dropdown">
+                    <a href="#" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="movie-detail" id="movieDetail">
+        <div class="container">
+            <div class="loading">Loading movie details...</div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        let currentMovieId = window.location.pathname.split('/').pop();
+        let currentUser = null;
+        
+        // Load movie details
+        async function loadMovie() {
+            try {
+                const movie = await API.getMovie(currentMovieId);
+                displayMovie(movie);
+                loadReviews();
+                loadComments();
+            } catch (error) {
+                document.querySelector('.movie-detail .container').innerHTML = `
+                    <div class="error" style="text-align: center; padding: 4rem;">
+                        <h2>Movie not found</h2>
+                        <p>${error.message}</p>
+                        <a href="/" class="btn-submit" style="display: inline-block; margin-top: 1rem;">Go Home</a>
+                    </div>
+                `;
+            }
+        }
+        
+        function displayMovie(movie) {
+            const trailerId = extractYouTubeId(movie.trailerUrl);
+            
+            const html = `
+                <div class="movie-header">
+                    <div class="movie-poster-large">
+                        <img src="${movie.poster}" alt="${movie.title}">
+                    </div>
+                    <div class="movie-info-large">
+                        <h1>${escapeHtml(movie.title)}</h1>
+                        <div class="movie-stats">
+                            <span><i class="fas fa-star" style="color: #FFD700;"></i> ${movie.averageRating ? movie.averageRating.toFixed(1) : '0'}/5</span>
+                            <span><i class="fas fa-eye"></i> ${movie.views} views</span>
+                            <span><i class="fas fa-user"></i> Uploaded by ${movie.uploader?.username || 'Unknown'}</span>
+                        </div>
+                        <p>${escapeHtml(movie.description)}</p>
+                        <div class="movie-category" style="display: inline-block; margin-top: 1rem;">
+                            ${movie.category}
+                        </div>
+                        <div style="margin-top: 1rem;">
+                            <button id="downloadBtn" class="btn-submit" style="width: auto; padding: 0.5rem 1.5rem;">
+                                <i class="fas fa-download"></i> Download Movie
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="trailer-container">
+                    <h3>Trailer</h3>
+                    <iframe src="https://www.youtube.com/embed/${trailerId}" frameborder="0" allowfullscreen></iframe>
+                </div>
+                
+                <div class="reviews-section">
+                    <h3>Reviews & Ratings</h3>
+                    <div id="reviewsList"></div>
+                    ${localStorage.getItem('token') ? `
+                        <div class="add-review">
+                            <h4>Write a Review</h4>
+                            <div class="rating-input">
+                                <label>Rating: </label>
+                                <select id="reviewRating">
+                                    <option value="5">5 - Excellent</option>
+                                    <option value="4">4 - Good</option>
+                                    <option value="3">3 - Average</option>
+                                    <option value="2">2 - Poor</option>
+                                    <option value="1">1 - Terrible</option>
+                                </select>
+                            </div>
+                            <textarea id="reviewContent" rows="3" placeholder="Write your review..."></textarea>
+                            <button id="submitReviewBtn" class="btn-submit">Submit Review</button>
+                        </div>
+                    ` : '<p><a href="/login">Login</a> to write a review</p>'}
+                </div>
+                
+                <div class="comments-section">
+                    <h3>Comments</h3>
+                    <div id="commentsList"></div>
+                    ${localStorage.getItem('token') ? `
+                        <div class="add-comment">
+                            <textarea id="commentContent" rows="2" placeholder="Write a comment..."></textarea>
+                            <button id="submitCommentBtn" class="btn-submit">Post Comment</button>
+                        </div>
+                    ` : '<p><a href="/login">Login</a> to comment</p>'}
+                </div>
+            `;
+            
+            document.querySelector('.movie-detail .container').innerHTML = html;
+            
+            // Add event listeners
+            document.getElementById('downloadBtn')?.addEventListener('click', () => downloadMovie(movie));
+            document.getElementById('submitReviewBtn')?.addEventListener('click', () => submitReview());
+            document.getElementById('submitCommentBtn')?.addEventListener('click', () => submitComment());
+        }
+        
+        async function loadReviews() {
+            try {
+                const reviews = await API.getReviews(currentMovieId);
+                const reviewsList = document.getElementById('reviewsList');
+                
+                if (reviews.length === 0) {
+                    reviewsList.innerHTML = '<p>No reviews yet. Be the first to review!</p>';
+                    return;
+                }
+                
+                reviewsList.innerHTML = reviews.map(review => `
+                    <div class="review-card">
+                        <div class="review-header">
+                            <strong>${escapeHtml(review.user.username)}</strong>
+                            <div class="review-rating">
+                                ${'★'.repeat(review.rating)}${'☆'.repeat(5 - review.rating)}
+                            </div>
+                        </div>
+                        <p>${escapeHtml(review.content)}</p>
+                        <small>${new Date(review.createdAt).toLocaleDateString()}</small>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading reviews:', error);
+            }
+        }
+        
+        async function loadComments() {
+            try {
+                const comments = await API.getComments(currentMovieId);
+                const commentsList = document.getElementById('commentsList');
+                
+                if (comments.length === 0) {
+                    commentsList.innerHTML = '<p>No comments yet.</p>';
+                    return;
+                }
+                
+                commentsList.innerHTML = comments.map(comment => `
+                    <div class="comment-card">
+                        <div class="comment-header">
+                            <strong>${escapeHtml(comment.user.username)}</strong>
+                            <small>${new Date(comment.createdAt).toLocaleDateString()}</small>
+                        </div>
+                        <p>${escapeHtml(comment.content)}</p>
+                        ${localStorage.getItem('token') ? `
+                            <button class="reply-btn" onclick="showReplyForm('${comment._id}')">Reply</button>
+                        ` : ''}
+                        <div id="replies-${comment._id}">
+                            ${comment.replies?.map(reply => `
+                                <div class="comment-card" style="margin-left: 2rem; margin-top: 0.5rem;">
+                                    <div class="comment-header">
+                                        <strong>${escapeHtml(reply.user.username)}</strong>
+                                        <small>${new Date(reply.createdAt).toLocaleDateString()}</small>
+                                    </div>
+                                    <p>${escapeHtml(reply.content)}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading comments:', error);
+            }
+        }
+        
+        async function submitReview() {
+            const rating = parseInt(document.getElementById('reviewRating').value);
+            const content = document.getElementById('reviewContent').value;
+            
+            if (!content.trim()) {
+                alert('Please write a review');
+                return;
+            }
+            
+            try {
+                await API.addReview(currentMovieId, rating, content);
+                alert('Review submitted successfully!');
+                document.getElementById('reviewContent').value = '';
+                loadReviews();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+        
+        async function submitComment(parentId = null) {
+            const content = document.getElementById('commentContent').value;
+            
+            if (!content.trim()) {
+                alert('Please write a comment');
+                return;
+            }
+            
+            try {
+                await API.addComment(currentMovieId, content, parentId);
+                alert('Comment posted successfully!');
+                document.getElementById('commentContent').value = '';
+                loadComments();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+        
+        window.showReplyForm = (parentId) => {
+            const replyHtml = `
+                <div class="reply-form" style="margin-top: 0.5rem;">
+                    <textarea id="replyContent-${parentId}" rows="2" placeholder="Write a reply..."></textarea>
+                    <button onclick="submitReply('${parentId}')" class="btn-submit" style="margin-top: 0.5rem;">Post Reply</button>
+                </div>
+            `;
+            const repliesDiv = document.getElementById(`replies-${parentId}`);
+            if (!document.getElementById(`reply-form-${parentId}`)) {
+                const formDiv = document.createElement('div');
+                formDiv.id = `reply-form-${parentId}`;
+                formDiv.innerHTML = replyHtml;
+                repliesDiv.appendChild(formDiv);
+            }
+        };
+        
+        window.submitReply = async (parentId) => {
+            const content = document.getElementById(`replyContent-${parentId}`).value;
+            if (!content.trim()) {
+                alert('Please write a reply');
+                return;
+            }
+            
+            try {
+                await API.addComment(currentMovieId, content, parentId);
+                alert('Reply posted successfully!');
+                loadComments();
+            } catch (error) {
+                alert(error.message);
+            }
+        };
+        
+        function downloadMovie(movie) {
+            if (movie.videoUrl) {
+                const link = document.createElement('a');
+                link.href = movie.videoUrl;
+                link.download = movie.title;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            } else {
+                alert('Download link not available');
+            }
+        }
+        
+        function extractYouTubeId(url) {
+            const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
+            const match = url.match(regExp);
+            return (match && match[2].length === 11) ? match[2] : null;
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            const token = localStorage.getItem('token');
+            const user = localStorage.getItem('user');
+            if (token && user) {
+                currentUser = JSON.parse(user);
+                updateUIForAuth();
+            }
+            loadMovie();
+        });
+    </script>
+</body>
+</html>

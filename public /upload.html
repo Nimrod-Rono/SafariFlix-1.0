@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SafariFlix - Upload Movie</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .upload-area {
+            border: 2px dashed rgba(255,255,255,0.3);
+            border-radius: 10px;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .upload-area:hover {
+            border-color: #FF0000;
+            background: rgba(255,0,0,0.1);
+        }
+        
+        .upload-area.dragover {
+            border-color: #008000;
+            background: rgba(0,128,0,0.1);
+        }
+        
+        .file-info {
+            margin-top: 1rem;
+            font-size: 0.9rem;
+            color: #888;
+        }
+        
+        .preview-image {
+            max-width: 200px;
+            margin-top: 1rem;
+            border-radius: 5px;
+        }
+        
+        .youtube-preview {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: rgba(0,0,0,0.5);
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="logo">
+                <i class="fas fa-film"></i>
+                <span>SafariFlix</span>
+            </div>
+            <div class="nav-links">
+                <a href="/"><i class="fas fa-home"></i> Home</a>
+                <a href="#" id="profileLink"><i class="fas fa-user"></i> Profile</a>
+            </div>
+            <div class="user-menu" id="userMenu" style="display: none;">
+                <div class="user-avatar" id="userAvatar"></div>
+                <div class="user-dropdown">
+                    <a href="#" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="upload-form">
+        <h2><i class="fas fa-cloud-upload-alt"></i> Upload Movie</h2>
+        <form id="uploadForm" enctype="multipart/form-data">
+            <div class="form-group">
+                <input type="text" id="title" placeholder="Movie Title" required>
+            </div>
+            
+            <div class="form-group">
+                <textarea id="description" rows="4" placeholder="Movie Description" required></textarea>
+            </div>
+            
+            <div class="form-group">
+                <select id="category" required>
+                    <option value="">Select Category</option>
+                    <option value="Local Movies">Local Movies</option>
+                    <option value="Swahili Movies">Swahili Movies</option>
+                    <option value="Kikuyu Movies">Kikuyu Movies</option>
+                    <option value="Luo Movies">Luo Movies</option>
+                    <option value="All Movies">All Movies</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <input type="text" id="trailerUrl" placeholder="YouTube Trailer URL" required>
+                <button type="button" id="previewTrailerBtn" style="margin-top: 0.5rem;">Preview Trailer</button>
+                <div id="trailerPreview" class="youtube-preview" style="display: none;"></div>
+            </div>
+            
+            <div class="form-group">
+                <label>Poster Image:</label>
+                <div class="upload-area" id="posterUpload">
+                    <i class="fas fa-image" style="font-size: 2rem;"></i>
+                    <p>Click or drag poster image here</p>
+                    <input type="file" id="poster" accept="image/*" style="display: none;" required>
+                </div>
+                <div id="posterPreview"></div>
+            </div>
+            
+            <div class="form-group">
+                <label>Movie File:</label>
+                <div class="upload-area" id="videoUpload">
+                    <i class="fas fa-video" style="font-size: 2rem;"></i>
+                    <p>Click or drag movie file here (MP4)</p>
+                    <input type="file" id="video" accept="video/mp4" style="display: none;" required>
+                </div>
+                <div id="videoInfo" class="file-info"></div>
+            </div>
+            
+            <button type="submit" class="btn-submit">Upload Movie</button>
+        </form>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        // Check authentication
+        if (!localStorage.getItem('token')) {
+            alert('Please login to upload movies');
+            window.location.href = '/login';
+        }
+        
+        // Poster upload handling
+        const posterArea = document.getElementById('posterUpload');
+        const posterInput = document.getElementById('poster');
+        
+        posterArea.addEventListener('click', () => {
+            posterInput.click();
+        });
+        
+        posterArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            posterArea.classList.add('dragover');
+        });
+        
+        posterArea.addEventListener('dragleave', () => {
+            posterArea.classList.remove('dragover');
+        });
+        
+        posterArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            posterArea.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                posterInput.files = e.dataTransfer.files;
+                showPosterPreview(file);
+            }
+        });
+        
+        posterInput.addEventListener('change', (e) => {
+            if (e.target.files[0]) {
+                showPosterPreview(e.target.files[0]);
+            }
+        });
+        
+        function showPosterPreview(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const preview = document.getElementById('posterPreview');
+                preview.innerHTML = `<img src="${e.target.result}" class="preview-image" alt="Poster preview">`;
+            };
+            reader.readAsDataURL(file);
+        }
+        
+        // Video upload handling
+        const videoArea = document.getElementById('videoUpload');
+        const videoInput = document.getElementById('video');
+        
+        videoArea.addEventListener('click', () => {
+            videoInput.click();
+        });
+        
+        videoArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            videoArea.classList.add('dragover');
+        });
+        
+        videoArea.addEventListener('dragleave', () => {
+            videoArea.classList.remove('dragover');
+        });
+        
+        videoArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            videoArea.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type === 'video/mp4') {
+                videoInput.files = e.dataTransfer.files;
+                showVideoInfo(file);
+            } else {
+                alert('Please upload an MP4 file');
+            }
+        });
+        
+        videoInput.addEventListener('change', (e) => {
+            if (e.target.files[0]) {
+                showVideoInfo(e.target.files[0]);
+            }
+        });
+        
+        function showVideoInfo(file) {
+            const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+            document.getElementById('videoInfo').innerHTML = `
+                <i class="fas fa-check-circle" style="color: #008000;"></i>
+                ${file.name} (${sizeMB} MB)
+            `;
+        }
+        
+        // YouTube trailer preview
+        document.getElementById('previewTrailerBtn').addEventListener('click', async () => {
+            const url = document.getElementById('trailerUrl').value;
+            if (!url) {
+                alert('Please enter a YouTube URL');
+                return;
+            }
+            
+            const videoId = extractYouTubeId(url);
+            if (videoId) {
+                const preview = document.getElementById('trailerPreview');
+                preview.style.display = 'block';
+                preview.innerHTML = `
+                    <strong>Trailer Preview:</strong>
+                    <div style="position: relative; padding-bottom: 56.25%; margin-top: 1rem;">
+                        <iframe style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;" 
+                                src="https://www.youtube.com/embed/${videoId}" 
+                                frameborder="0" allowfullscreen></iframe>
+                    </div>
+                `;
+            } else {
+                alert('Invalid YouTube URL');
+            }
+        });
+        
+        function extractYouTubeId(url) {
+            const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
+            const match = url.match(regExp);
+            return (match && match[2].length === 11) ? match[2] : null;
+        }
+        
+        // Form submission
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData();
+            formData.append('title', document.getElementById('title').value);
+            formData.append('description', document.getElementById('description').value);
+            formData.append('category', document.getElementById('category').value);
+            formData.append('trailerUrl', document.getElementById('trailerUrl').value);
+            formData.append('poster', document.getElementById('poster').files[0]);
+            formData.append('video', document.getElementById('video').files[0]);
+            
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Uploading...';
+            
+            try {
+                const result = await API.uploadMovie(formData);
+                alert('Movie uploaded successfully!');
+                window.location.href = `/movie/${result._id}`;
+            } catch (error) {
+                alert('Error uploading movie: ' + error.message);
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Upload Movie';
+            }
+        });
+    </script>
+</body>
+</html>
